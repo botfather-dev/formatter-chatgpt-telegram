@@ -19,6 +19,21 @@ def telegram_format(text: str) -> str:
 
     output = convert_html_chars(output)
 
+    link_pattern = r"(?:!?)\[((?:[^\[\]]|\[.*?\])*)\]\(([^)]+)\)"
+    # Format link labels normally, but keep delimiters inside destinations literal.
+    destinations = {}
+    prefix = "\x00URL"
+    while prefix in output:
+        prefix += "X"
+
+    def protect_url(match: re.Match[str]) -> str:
+        label = match.string[match.start():match.start(2)]
+        token = f"{prefix}{len(destinations)}\x00"
+        destinations[token] = match.group(2)
+        return f"{label}{token})"
+
+    output = re.sub(link_pattern, protect_url, output)
+
     output = re.sub(r"^(#{1,6})\s+(.+)$", r"<b>\2</b>", output, flags=re.MULTILINE)
     output = re.sub(r"^(\s*)[\-\*]\s+(.+)$", r"\1• \2", output, flags=re.MULTILINE)
 
@@ -45,13 +60,19 @@ def telegram_format(text: str) -> str:
 
     output = re.sub(r"【[^】]+】", "", output)
 
+    if destinations:
+        output = re.sub(
+            prefix + r"\d+\x00",
+            lambda match: destinations.get(match.group(0), match.group(0)),
+            output,
+        )
+
     # Handle Telegram custom emoji before generic links
     # ![emoji](tg://emoji?id=123) -> <tg-emoji emoji-id="123">emoji</tg-emoji>
     emoji_pattern = r"!\[([^\]]*)\]\(tg://emoji\?id=(\d+)\)"
     output = re.sub(emoji_pattern, r'<tg-emoji emoji-id="\2">\1</tg-emoji>', output)
 
     # Handle all links including images (! prefix is stripped for non-emoji images)
-    link_pattern = r"(?:!?)\[((?:[^\[\]]|\[.*?\])*)\]\(([^)]+)\)"
     output = re.sub(link_pattern, r'<a href="\2">\1</a>', output)
 
     for placeholder, snippet in inline_snippets.items():

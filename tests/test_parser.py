@@ -243,6 +243,22 @@ def test_blockquote_conversion():
     assert output == expected_output, "Failed converting > to <blockquote> tags"
 
 
+def test_link_underscore_before_italic_footer():
+    text = "[Read more](https://example.com/abc-_def)\n_Generated with AI_"
+    assert telegram_format(text) == (
+        '<a href="https://example.com/abc-_def">Read more</a>\n'
+        '<i>Generated with AI</i>'
+    )
+
+
+def test_markup_in_labels_but_not_in_urls():
+    text = "[_one_](https://a/_one_) [**two**](https://b/**two**)"
+    assert telegram_format(text) == (
+        '<a href="https://a/_one_"><i>one</i></a> '
+        '<a href="https://b/**two**"><b>two</b></a>'
+    )
+
+
 def test_inline_url_conversion():
     input_text = "[example](http://example.com)"
     expected_output = '<a href="http://example.com">example</a>'
